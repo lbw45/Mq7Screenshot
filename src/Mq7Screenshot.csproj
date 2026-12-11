@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <!-- OCR 预处理（对比度拉伸 / 锐化）走 LockBits + 指针，GetPixel 太慢 -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 应用图标与托盘共用 IconFactory 的一套绘制，由导出图标命令生成 -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyName>Mq7Screenshot</AssemblyName>
+    <RootNamespace>Mq7</RootNamespace>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <!--
+      WFAC010：WinForms 建议把 DPI 设置从 manifest 挪到 Application.HighDpiMode。
+      截图工具必须在进程创建那一刻就是 PerMonitorV2（否则第一帧的虚拟屏幕矩形就是错的），
+      所以坚持写在 manifest 里，这里只关掉这条提示。
+    -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <Product>Mq7 截图</Product>
+    <AssemblyTitle>Mq7 截图</AssemblyTitle>
+    <Company>Mq7</Company>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <DebugType>embedded</DebugType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+
+  <ItemGroup>
+    <!-- PP-OCR 推理（原型/可选档）。默认档仍然用系统 OCR，不依赖它。 -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.19.2" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <!--
+      智能选区用 System.Windows.Automation（SmartSelector.cs）。
+      它在 WindowsDesktop 共享框架的 WPF profile 里，WinForms profile 不带，
+      用 FrameworkReference 显式引入即可，不必开 UseWPF（那会改掉隐式 using 集合，
+      反而弄丢 System.Net.Http）。运行时同一个共享框架，零额外依赖。
+    -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+
+</Project>

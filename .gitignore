@@ -1,0 +1,41 @@
+## 构建产物
+bin/
+obj/
+publish/
+*.user
+*.suo
+
+## 发布出来的单文件 exe / 调试符号：走 GitHub Releases，不入库
+Mq7Screenshot.exe
+*.pdb
+
+## 本机配置（含保存路径、热键，绝不入库）
+settings.json
+
+## 运行时生成：日志、演示图、验收图都落在程序目录，每条命令都能重生成
+*.log
+error.log
+demo*.png
+demo-ocr-trace.txt
+icons.png
+icon-accept.png
+icon-variants.png
+overlay-demo*.png
+overlay-demo-blocks.log
+settings-demo*.png
+
+## 默认截图目录（便携档：程序同目录\Screenshots），里面还有 models\
+Screenshots/
+models/
+
+## 链接器导入库残留（publish 会从 NuGet 拷出来，运行不需要）
+*.lib
+
+## IDE
+.vs/
+.idea/
+*.swp
+
+## OS
+Thumbs.db
+desktop.ini
