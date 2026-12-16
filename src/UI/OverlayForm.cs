@@ -230,6 +230,15 @@ public sealed class OverlayForm : Form
                 var shapeCursor = IdleShapeCursor(p);
                 if (shapeCursor is not null) { desired = shapeCursor; break; }
 
+                // 手里有工具且落在选区内部：这一下是起新笔（或选中旧标注的线），
+                // 给十字而不是「能拖选区」的 SizeAll —— 不然看着像已经选中了什么
+                if (_activeTool != ToolId.None && _sel.HasSelection
+                    && _sel.HitTest(p, GripSize) == GripKind.Inside)
+                {
+                    desired = Cursors.Cross;
+                    break;
+                }
+
                 desired = _sel.HasSelection
                     ? CursorForGrip(_sel.HitTest(p, GripSize))
                     : Cursors.Cross;
@@ -238,19 +247,37 @@ public sealed class OverlayForm : Form
         if (Cursor != desired) Cursor = desired;
     }
 
-    /// <summary>空闲态下，鼠标落在选中标注的控制点/本体上时该显示什么光标。</summary>
+    /// <summary>
+    /// 空闲态下的光标：落在选中标注的控制点/本体上 → 对应手柄光标；
+    /// 拿着工具时，鼠标**悬停在别的标注的线**上也给 SizeAll —— 告诉用户「点这里会选中它」，
+    /// 而空心的内部不给提示（内部点下去是起新笔）。
+    /// </summary>
     private Cursor? IdleShapeCursor(Point p)
     {
         if (!_sel.HasSelection) return null;
-        var sel = _editor.Selected;
-        if (sel is null) return null;
-
         var local = new PointF(p.X - _sel.Rect.Left, p.Y - _sel.Rect.Top);
-        var handle = sel.HitHandle(local, HandleHitSize);
-        if (handle != ShapeHandle.None) return CursorForShapeHandle(handle);
-        if (sel.HitTest(local, 6f) || RectangleF.Inflate(sel.Bounds, 4f, 4f).Contains(local))
-            return Cursors.SizeAll;
-        return null;
+
+        var sel = _editor.Selected;
+        if (sel is not null)
+        {
+            var handle = sel.HitHandle(local, HandleHitSize);
+            if (handle != ShapeHandle.None) return CursorForShapeHandle(handle);
+
+            bool onStroke = sel.HitTest(local, 6f);
+            if (onStroke) return Cursors.SizeAll;
+
+            // 没拿工具时，空心图形点内部也能选它；有工具时内部留给「起新笔」
+            if (_activeTool == ToolId.None &&
+                RectangleF.Inflate(sel.Bounds, 4f, 4f).Contains(local))
+                return Cursors.SizeAll;
+        }
+
+        // 有工具：只有精确踩到某个标注的线才算「可以点它」
+        if (_activeTool != ToolId.None)
+            return _editor.HitTestTop(local, 6f) is not null ? Cursors.SizeAll : null;
+
+        // 没拿工具：宽松命中（含空心内部）都提示
+        return _editor.HitTestLoose(local, 6f) is not null ? Cursors.SizeAll : null;
     }
 
     /// <summary>箭头两端用十字（方向和长度都能改），矩形类按控制点方向给缩放光标。</summary>
@@ -350,12 +377,13 @@ public sealed class OverlayForm : Form
 
             if (grip == GripKind.Inside)
             {
-                // 手里拿着绘图工具 → 这一下就是要画新的。
-                // 以前这里先 TryBeginShapeEdit：在已画的方框里再画箭头，会被旧方框命中顶掉，
-                // 点下去只选中了方框、箭头根本画不出来（用户实测）。
-                // 想改旧标注：先点一下那几个工具按钮把工具取消，回到「没拿工具」再点它。
                 if (_activeTool != ToolId.None)
                 {
+                    // 手里有工具（微信同款）：
+                    //   踩到旧标注的**线**或它的控制点 → 选中它（可拖、可缩放、能改样式）；
+                    //   点在空心**内部**或空白 → 照常起新笔（框里还能再画箭头）。
+                    // 之前一刀切「有工具就起新笔」，导致旧标注必须先取消工具才选得回来。
+                    if (TryBeginShapeEdit(p, exactOnly: true)) return;
                     BeginDraw(p);
                     return;
                 }
@@ -755,9 +783,11 @@ public sealed class OverlayForm : Form
 
     /// <summary>
     /// 按下时尝试进入标注编辑：① 选中标注的控制点 → 拖控制点；② 命中标注本体 → 选中并整体移动。
+    /// <paramref name="exactOnly"/> = true 时只认**精确命中**（空心形状只认它的线），
+    /// 空心内部不算 —— 拿着工具时点内部要起新笔（微信同款：框里能再画箭头）。
     /// 返回 false = 没点在标注上，交给调用方走原来的逻辑（移动选区/画画）。
     /// </summary>
-    private bool TryBeginShapeEdit(Point p)
+    private bool TryBeginShapeEdit(Point p, bool exactOnly = false)
     {
         if (!_sel.HasSelection) return false;
 
@@ -778,8 +808,11 @@ public sealed class OverlayForm : Form
             }
         }
 
-        // ② 再判本体：点中就选中，可以拖着走（空心图形点内部也算，别逼着人对准线）
-        var hit = _editor.HitTestLoose(local, 6f);
+        // ② 再判本体：没拿工具时点在空心图形内部也算（别逼着人对准线）；
+        //    手里有工具时只认线（exactOnly），内部留给「起新笔」
+        var hit = exactOnly
+            ? _editor.HitTestTop(local, 6f)
+            : _editor.HitTestLoose(local, 6f);
         if (hit is not null)
         {
             _editor.Selected = hit;
@@ -2343,27 +2376,40 @@ public sealed class OverlayForm : Form
         FitFontPxByWidth(text, MeasureTextWidth(text, drawnPx), drawnPx);
 
     /// <summary>
-    /// 自测用：拿着工具在已有标注上方按下，必须开始画新的，而不是把旧标注选中。
-    /// 回归护栏（用户实测）：画完方框换箭头在框内画，点下去只选中了方框、箭头画不出来。
+    /// 自测用：手里拿着工具时，旧标注的两种落点行为（微信同款）：
+    ///   ① 踩在旧方框的**线**上 → 选中它（可拖、可缩放）
+    ///   ② 点在空心**内部** → 不选中，直接起新箭头
+    /// 回归护栏（用户实测）：之前要么「框内画不了箭头」，要么「有工具就选不回旧框」。
     /// </summary>
     internal bool TestDrawOverExisting()
     {
         _sel.Rect = new Rectangle(100, 100, 400, 200);
         _editor.Clear();
-        _editor.Commit(new RectShape { Rect = new RectangleF(120, 110, 200, 120), Width = 3f });
+        // 局部坐标 (40,40,200,120) → 屏幕 (140..340, 140..260)
+        var rect = new RectShape { Rect = new RectangleF(40, 40, 200, 120), Width = 3f };
+        _editor.Commit(rect);
         _activeTool = ToolId.Arrow;
 
-        var p = new Point(180, 160);   // 落在旧矩形内部，也在选区内部
-        if (_sel.HitTest(p, GripSize) != GripKind.Inside) return false;
+        // ① 线上（上边中点）
+        var onStroke = new Point(240, 140);
+        bool selOnStroke = _sel.HitTest(onStroke, GripSize) == GripKind.Inside
+                           && TryBeginShapeEdit(onStroke, exactOnly: true)
+                           && ReferenceEquals(_editor.Selected, rect)
+                           && _mode == DragMode.MoveShape;
+        _mode = DragMode.None;
+        _editor.Selected = null;
 
-        BeginDraw(p);   // 与 OnMouseDown 里「有工具」那条分支一致
-        bool pendingArrow = _editor.Pending is ArrowShape;
-        bool notSelected = _editor.Selected is null;
+        // ② 空心内部（中心）
+        var interior = new Point(240, 200);
+        bool skippedOld = !TryBeginShapeEdit(interior, exactOnly: true);
+        if (skippedOld) BeginDraw(interior);
+        bool drewArrow = _editor.Pending is ArrowShape && _editor.Selected is null;
 
         _editor.Pending = null;
         _editor.Clear();
         _activeTool = ToolId.None;
-        return pendingArrow && notSelected;
+        _mode = DragMode.None;
+        return selOnStroke && skippedOld && drewArrow;
     }
 
     /// <summary>

@@ -797,21 +797,20 @@ internal static class SelfTest
             Step("结果面板可编辑", false, ex.ExceptionMessage());
         }
 
-        // 32) 已有标注上方起新笔：手里拿着工具（如箭头）在旧方框里按下，必须开始画新的，
-        //     不能被「命中旧标注」顶掉变成选中它（用户实测：框内画不了箭头）。
+        // 32) 拿着工具时旧标注的两种落点：踩线 = 选中它；点空心内部 = 起新笔（微信同款）
         try
         {
             var settings = new Settings();
             using var ov = new OverlayForm(settings);
             ov.UseSyntheticBackdrop();
             bool ok = ov.TestDrawOverExisting();
-            Step("标注上方起新笔", ok, ok
-                ? "拿着箭头在旧方框内按下 = 直接起箭头，不再被旧方框顶掉"
-                : "按在旧标注上被选中了");
+            Step("标注线上选中/框内起笔", ok, ok
+                ? "踩旧方框的线=选中它，点框内部=直接起箭头"
+                : "踩线没选回旧框，或框内被旧框顶掉");
         }
         catch (Exception ex)
         {
-            Step("标注上方起新笔", false, ex.ExceptionMessage());
+            Step("标注线上选中/框内起笔", false, ex.ExceptionMessage());
         }
 
         log.AppendLine(new string('-', 60));
