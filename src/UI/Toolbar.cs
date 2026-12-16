@@ -650,15 +650,20 @@ public sealed class ToolButtonDef
 /// </summary>
 public sealed class ToolbarLayout
 {
-    public const int Height = 52;
-    public const int ButtonSize = 38;
-    public const int DoneButtonWidth = 42;
-    public const int Gap = 6;
+    // 尺寸对齐微信 2026 版工具条（从截图逐像素量出来的）：
+    //   条高 60 ｜ 按钮中心距 60 ｜ 组间中心距 81（多 21）｜ 图标约 24~26
+    public const int Height = 60;
+    public const int ButtonSize = 44;
+    public const int DoneButtonWidth = 44;
+    public const int Gap = 16;              // ButtonSize + Gap = 60 = 微信的按钮中心距
     public const int PaddingX = 8;
-    public const int PaddingY = 7;
+    public const int PaddingY = 8;          // ButtonSize + 2*PaddingY = Height
     public const int SepWidth = 1;
-    public const int SepMargin = 4;
+    public const int SepMargin = 10;        // 组间 = 60 + (SepMargin*2 + SepWidth) = 81
     public const int CornerRadius = 12;
+
+    /// <summary>按钮里图标实际绘制的大小（44 的按钮里居中画 26，微信图标约 24）。</summary>
+    public const int IconSize = 26;
 
     /// <summary>分隔线高度（比按钮矮一截，不顶到上下边）。</summary>
     public const int SepHeight = 24;
@@ -884,7 +889,12 @@ public sealed class ToolbarLayout
                 }
 
                 // 红叉绿勾线粗一点，白底上才压得住
-                IconRenderer.Draw(g, b.Id, btnRect,
+                // 图标不撑满按钮：44 的热区里居中画 26（微信图标约 24，间距才显得开）
+                var iconRect = new Rectangle(
+                    b.Rect.X + (b.Rect.Width - IconSize) / 2,
+                    b.Rect.Y + (b.Rect.Height - IconSize) / 2,
+                    IconSize, IconSize);
+                IconRenderer.Draw(g, b.Id, iconRect,
                     isActive && b.Id != ToolId.Cancel && b.Id != ToolId.Done ? Color.White : iconColor,
                     b.Id is ToolId.Cancel or ToolId.Done ? 2.3f : 2.0f);
             }

@@ -269,7 +269,7 @@ internal static class Program
         var ids = Enum.GetValues<ToolId>().Where(i => i != ToolId.None).ToArray();
 
         const int big = 104;     // 大图单元
-        int small = ToolbarLayout.ButtonSize - 4;   // 真实显示尺寸（按钮 38 − 左右各 2px 内边距）
+        int small = ToolbarLayout.IconSize;   // 真实显示尺寸（按钮里的图标）
         const int cols = 6;
         const int rowH = 104 + 46;
 
@@ -344,7 +344,7 @@ internal static class Program
         const int cell = 150;
         const int gap = 26;
         const int headerH = 44;
-        int small = ToolbarLayout.ButtonSize - 4;
+        int small = ToolbarLayout.IconSize;
 
         int cols = 3;
         int width = 40 + cols * (cell + gap);
@@ -563,7 +563,7 @@ internal static class Program
         const int step = 48;
         const int rowY = 60;
 
-        int iconSmall = ToolbarLayout.ButtonSize - 4;   // 按钮内图标的真实像素（跟随工具条尺寸）
+        int iconSmall = ToolbarLayout.IconSize;   // 按钮内图标的真实像素（跟随工具条尺寸）
         int width = left * 2 + step * (ids.Length - 1) + iconSmall;
         int height = 250;
 
