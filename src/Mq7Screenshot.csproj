@@ -27,8 +27,8 @@
     <Product>Mq7 截图</Product>
     <AssemblyTitle>Mq7 截图</AssemblyTitle>
     <Company>Mq7</Company>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <FileVersion>1.0.1.0</FileVersion>
     <DebugType>embedded</DebugType>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
