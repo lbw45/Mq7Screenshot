@@ -234,12 +234,16 @@ public sealed class ArrowShape : Shape
         }
     }
 
+    /// <summary>
+    /// 微信同款箭头：**尾端尖、往头越粗的楔形杆 + 正三角形箭头**（不是一根等宽线 + 三角）。
+    /// 尺寸从微信截图逐像素量出来（默认线宽 3.5 时）：头长约 39（≈11×线宽）、头底宽约 25（≈0.65×头长）、
+    /// 杆根粗约 10（≈2.9×线宽）、尾端几乎是一个点。头不跟箭头长短缩放，只按线宽定；
+    /// 箭头短到放不下时再按长度的一半收。
+    /// </summary>
     public override void Draw(Graphics g, Bitmap? source, Rectangle selectionOrigin)
     {
         var old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        using var pen = MakePen();
 
         double len = Math.Sqrt(Math.Pow(End.X - Start.X, 2) + Math.Pow(End.Y - Start.Y, 2));
         if (len < 2)
@@ -248,29 +252,38 @@ public sealed class ArrowShape : Shape
             return;
         }
 
-        // 箭头长度按线长自适应，短线不至于变成一坨方块
-        float head = (float)Math.Min(len * 0.38, Math.Max(10f, Width * 6.5f));
         float angle = (float)Math.Atan2(End.Y - Start.Y, End.X - Start.X);
-        const float spread = 0.46f; // ≈26°
+        float dx = (float)Math.Cos(angle), dy = (float)Math.Sin(angle);
+        float nx = -dy, ny = dx;   // 垂直于轴
 
-        // 把线缩短到箭头根部，避免线尖从三角形里露出来
-        float shaftLen = (float)len - head * 0.72f;
-        var shaftEnd = new PointF(
-            Start.X + (float)Math.Cos(angle) * shaftLen,
-            Start.Y + (float)Math.Sin(angle) * shaftLen);
+        float headLen = Math.Min(Width * 11f, (float)len * 0.5f);
+        float headHalf = headLen * 0.325f;                   // 底宽 ≈ 0.65 × 头长
+        float shaftHalf = Math.Min(Width * 1.45f, headHalf * 0.85f);
+        float tailHalf = Math.Min(Width * 0.25f, shaftHalf * 0.5f);
 
-        g.DrawLine(pen, Start, shaftEnd);
-
-        var p1 = new PointF(End.X, End.Y);
-        var p2 = new PointF(
-            End.X - (float)Math.Cos(angle - spread) * head,
-            End.Y - (float)Math.Sin(angle - spread) * head);
-        var p3 = new PointF(
-            End.X - (float)Math.Cos(angle + spread) * head,
-            End.Y - (float)Math.Sin(angle + spread) * head);
+        // 杆的末端压进三角底一点点，避免抗锯齿在接口处露缝
+        float baseT = (float)len - headLen + 0.6f;
+        float bx = Start.X + dx * baseT;
+        float by = Start.Y + dy * baseT;
 
         using var brush = new SolidBrush(Color);
-        g.FillPolygon(brush, new[] { p1, p2, p3 });
+
+        // 楔形杆：尾部细、越往头越宽
+        g.FillPolygon(brush, new[]
+        {
+            new PointF(Start.X + nx * tailHalf, Start.Y + ny * tailHalf),
+            new PointF(bx + nx * shaftHalf, by + ny * shaftHalf),
+            new PointF(bx - nx * shaftHalf, by - ny * shaftHalf),
+            new PointF(Start.X - nx * tailHalf, Start.Y - ny * tailHalf),
+        });
+
+        // 正三角形头
+        g.FillPolygon(brush, new[]
+        {
+            new PointF(End.X, End.Y),
+            new PointF(bx + nx * headHalf, by + ny * headHalf),
+            new PointF(bx - nx * headHalf, by - ny * headHalf),
+        });
 
         g.SmoothingMode = old;
     }
