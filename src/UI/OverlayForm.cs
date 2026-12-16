@@ -350,16 +350,18 @@ public sealed class OverlayForm : Form
 
             if (grip == GripKind.Inside)
             {
+                // 手里拿着绘图工具 → 这一下就是要画新的。
+                // 以前这里先 TryBeginShapeEdit：在已画的方框里再画箭头，会被旧方框命中顶掉，
+                // 点下去只选中了方框、箭头根本画不出来（用户实测）。
+                // 想改旧标注：先点一下那几个工具按钮把工具取消，回到「没拿工具」再点它。
                 if (_activeTool != ToolId.None)
                 {
-                    // 画笔工具选中时点在标注上，也允许直接选中编辑（不然改不了旧标注）
-                    if (!TryBeginShapeEdit(p)) BeginDraw(p);
+                    BeginDraw(p);
                     return;
                 }
 
                 // 没拿工具时：先看是否点在标注上（选中/移动/拖控制点），否则才移动选区
                 if (TryBeginShapeEdit(p)) return;
-
                 _mode = DragMode.Move;
                 _dragStart = p;
                 _rectAtDragStart = _sel.Rect;
@@ -979,6 +981,9 @@ public sealed class OverlayForm : Form
 
     private void BeginDraw(Point p)
     {
+        // 开始画新的就把旧的选中甩掉（不然控制点还挂在老形状上，像没画出来）
+        if (_editor.Selected is not null) _editor.Selected = null;
+
         if (_activeTool == ToolId.Text)
         {
             StartTextInput(p);
@@ -2336,6 +2341,30 @@ public sealed class OverlayForm : Form
     /// </summary>
     internal static int TestResolveFontPx(string text, int drawnPx) =>
         FitFontPxByWidth(text, MeasureTextWidth(text, drawnPx), drawnPx);
+
+    /// <summary>
+    /// 自测用：拿着工具在已有标注上方按下，必须开始画新的，而不是把旧标注选中。
+    /// 回归护栏（用户实测）：画完方框换箭头在框内画，点下去只选中了方框、箭头画不出来。
+    /// </summary>
+    internal bool TestDrawOverExisting()
+    {
+        _sel.Rect = new Rectangle(100, 100, 400, 200);
+        _editor.Clear();
+        _editor.Commit(new RectShape { Rect = new RectangleF(120, 110, 200, 120), Width = 3f });
+        _activeTool = ToolId.Arrow;
+
+        var p = new Point(180, 160);   // 落在旧矩形内部，也在选区内部
+        if (_sel.HitTest(p, GripSize) != GripKind.Inside) return false;
+
+        BeginDraw(p);   // 与 OnMouseDown 里「有工具」那条分支一致
+        bool pendingArrow = _editor.Pending is ArrowShape;
+        bool notSelected = _editor.Selected is null;
+
+        _editor.Pending = null;
+        _editor.Clear();
+        _activeTool = ToolId.None;
+        return pendingArrow && notSelected;
+    }
 
     /// <summary>
     /// 走一遍「覆盖识别文本层」：验证译文块会生成真实可选中 TextBox

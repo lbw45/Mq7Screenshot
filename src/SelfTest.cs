@@ -797,6 +797,23 @@ internal static class SelfTest
             Step("结果面板可编辑", false, ex.ExceptionMessage());
         }
 
+        // 32) 已有标注上方起新笔：手里拿着工具（如箭头）在旧方框里按下，必须开始画新的，
+        //     不能被「命中旧标注」顶掉变成选中它（用户实测：框内画不了箭头）。
+        try
+        {
+            var settings = new Settings();
+            using var ov = new OverlayForm(settings);
+            ov.UseSyntheticBackdrop();
+            bool ok = ov.TestDrawOverExisting();
+            Step("标注上方起新笔", ok, ok
+                ? "拿着箭头在旧方框内按下 = 直接起箭头，不再被旧方框顶掉"
+                : "按在旧标注上被选中了");
+        }
+        catch (Exception ex)
+        {
+            Step("标注上方起新笔", false, ex.ExceptionMessage());
+        }
+
         log.AppendLine(new string('-', 60));
         log.AppendLine($"通过 {pass} 项，失败 {fail} 项");
         log.AppendLine(fail == 0 ? "结论：全部通过" : "结论：有失败项，看上面 [FAIL] 行");

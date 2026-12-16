@@ -177,7 +177,7 @@ dotnet publish -c Release -r win-x64 --self-contained true \
 > **也别加 ReadyToRun。** 单文件 + 压缩的前提下它只让产物胖 16 MB（73 → 90），
 > 每次启动还得把多出来的部分一起解压：实测反而更慢（0.4 → 0.8 秒），跑分也没赢。
 
-改完代码先跑 `Mq7Screenshot.exe --selftest`（32 项，写 `selftest.log`），再手动试截图。
+改完代码先跑 `Mq7Screenshot.exe --selftest`（33 项，写 `selftest.log`），再手动试截图。
 
 ## 已知限制
 
